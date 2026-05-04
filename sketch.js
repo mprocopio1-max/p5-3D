@@ -5,7 +5,7 @@ const AMP = 500;
 const MAX_EDGES = 256;
 
 function preload() {
-  song = loadSound("assets/audio2.mp3");
+  song = loadSound("assets/audio3.mp3");
 }
 
 function setup() {
