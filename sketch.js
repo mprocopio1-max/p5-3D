@@ -1,11 +1,11 @@
-const BANDS = 64;
-const HEIGHT = 250;
-const RADIUS = 20;
-const AMP = 500;
-const MAX_EDGES = 256;
+const BANDS = 180;
+const HEIGHT = 400;
+const RADIUS = 50;
+const AMP = 900;
+const MAX_EDGES = 512;
 
 function preload() {
-  song = loadSound("assets/audio3.mp3");
+  song = loadSound("assets/audio1.mp3");
 }
 
 function setup() {
