@@ -1,5 +1,5 @@
 // ASCII STL export for SpectrumCylinder-like objects.
-// Expects an object with: { frames: number[][], radius, height, amp }
+// Expects an object with: { frames: number[][], radius, height, amp, wall }
 
 function spectrumCylinderVertex(cyl, t, i, opts) {
   const frames = cyl.frames;
@@ -13,8 +13,32 @@ function spectrumCylinderVertex(cyl, t, i, opts) {
   const sz = Math.sin(theta);
 
   const y = map(i, 0, iCount - 1, cyl.height / 2, -cyl.height / 2);
-  const r = cyl.radius + (e[i] / 255) * cyl.amp;
+  const r =
+    typeof spectrumCylinderOuterRadius === "function"
+      ? spectrumCylinderOuterRadius(cyl, i, iCount, e[i])
+      : cyl.radius +
+        (cyl.curve ?? cyl.height * 0.35) *
+          Math.pow((iCount <= 1 ? 0 : i / (iCount - 1)) * 2 - 1, 2) +
+        (e[i] / 255) * cyl.amp;
   return { x: r * cx, y, z: r * sz };
+}
+
+function spectrumCylinderInnerVertex(cyl, t, i, opts) {
+  const frames = cyl.frames;
+  const tCount = frames.length;
+  const e = frames[t];
+  const iCount = e.length;
+
+  const theta =
+    tCount === 1 ? 0 : (t / (tCount - 1)) * (opts.thetaSpan ?? TWO_PI) + (opts.thetaOffset ?? 0);
+  const cx = Math.cos(theta);
+  const sz = Math.sin(theta);
+
+  const y = map(i, 0, iCount - 1, cyl.height / 2, -cyl.height / 2);
+  const outer = spectrumCylinderVertex(cyl, t, i, opts);
+  const wall = Math.max(0, cyl.wall ?? cyl.height * 0.12);
+  const radius = Math.max(cyl.innerRadiusMin ?? 2, Math.hypot(outer.x, outer.z) - wall);
+  return { x: radius * cx, y, z: radius * sz };
 }
 
 function sub(a, b) {
@@ -74,8 +98,11 @@ function spectrumCylinderToSTL(cyl, opts = {}) {
   const minBands = frames.reduce((m, e) => Math.min(m, e?.length ?? 0), iCount);
   if (minBands < 2) throw new Error("Not enough bands to export.");
 
-  const verts = Array.from({ length: tCount }, (_, t) =>
+  const outerVerts = Array.from({ length: tCount }, (_, t) =>
     Array.from({ length: minBands }, (_, i) => spectrumCylinderVertex(cyl, t, i, opts))
+  );
+  const innerVerts = Array.from({ length: tCount }, (_, t) =>
+    Array.from({ length: minBands }, (_, i) => spectrumCylinderInnerVertex(cyl, t, i, opts))
   );
 
   let out = `solid ${name}\n`;
@@ -88,16 +115,37 @@ function spectrumCylinderToSTL(cyl, opts = {}) {
     for (let i = 0; i < minBands - 1; i++) {
       const i2 = i + 1;
 
-      // Quad (t,i) -> (t2,i) -> (t2,i2) -> (t,i2)
-      const a = verts[t][i];
-      const b = verts[t2][i];
-      const c = verts[t2][i2];
-      const d = verts[t][i2];
+      const ao = outerVerts[t][i];
+      const bo = outerVerts[t2][i];
+      const co = outerVerts[t2][i2];
+      const do_ = outerVerts[t][i2];
+      const ai = innerVerts[t][i];
+      const bi = innerVerts[t2][i];
+      const ci = innerVerts[t2][i2];
+      const di = innerVerts[t][i2];
 
       // Two triangles. Winding chosen for outward-ish normals.
-      out += triToSTL(a, b, c);
-      out += triToSTL(a, c, d);
+      out += triToSTL(ao, bo, co);
+      out += triToSTL(ao, co, do_);
+
+      // Inner surface faces inward.
+      out += triToSTL(ai, ci, bi);
+      out += triToSTL(ai, di, ci);
     }
+
+    // Close the top and bottom rims so the shell is watertight.
+    const topOuterA = outerVerts[t][0];
+    const topOuterB = outerVerts[t2][0];
+    const topInnerA = innerVerts[t][0];
+    const topInnerB = innerVerts[t2][0];
+      // Close only the bottom rim; the top remains open.
+    const bottomOuterA = outerVerts[t][minBands - 1];
+    const bottomOuterB = outerVerts[t2][minBands - 1];
+    const bottomInnerA = innerVerts[t][minBands - 1];
+    const bottomInnerB = innerVerts[t2][minBands - 1];
+
+    out += triToSTL(bottomOuterA, bottomOuterB, bottomInnerB);
+    out += triToSTL(bottomOuterA, bottomInnerB, bottomInnerA);
   }
 
   out += `endsolid ${name}\n`;
