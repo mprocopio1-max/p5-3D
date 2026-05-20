@@ -1,11 +1,11 @@
-const BANDS = 250;
+const BANDS = 36;
 const HEIGHT = 300;
 const RADIUS = 10;
-const AMP = 800;
+const AMP = 400;
 const MAX_EDGES = 256;
 
 function preload() {
-  song = loadSound("assets/audio1.mp3");
+  song = loadSound("assets/audio.mp3");
 }
 
 function setup() {
@@ -21,7 +21,7 @@ function draw() {
 
   orbitControl(1, 1, 0.1);
   if (song.isPlaying()) {
-    cyl.push(spectrumFrom(song, BANDS, 1024, 0.8, 20));
+    cyl.push(spectrumFrom(song, BANDS, 1024, 0.8, 10));
   }
   cyl.draw({ strokeCol: 0, strokeW: 1 });
 }
